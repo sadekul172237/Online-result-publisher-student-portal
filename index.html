@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>বার আউলিয়া আইডিয়াল কিন্ডারগার্টেন এন্ড হাই স্কুল </title>
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- Header -->
+  <header class="portal-header no-print">
+    <div class="header-inner">
+      <h1>শিক্ষার্থী রেজাল্ট পোর্টাল</h1>
+      <p>নাম, রোল অথবা আইডি দিয়ে আপনার ফলাফল ও মার্কশীট দেখুন</p>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- Search Box -->
+    <div class="card no-print">
+      <form id="searchForm" class="search-form">
+        <input type="text" id="searchQuery" class="search-input" required
+          placeholder="নাম, রোল নম্বর বা স্টুডেন্ট আইডি লিখুন (যেমন: 101 বা STU202601)" />
+        <button type="submit" class="btn btn-primary">রেজাল্ট দেখুন</button>
+      </form>
+      <p id="dataInfo" class="data-info"></p>
+    </div>
+
+    <!-- Error / Not Found -->
+    <div id="notFound" class="alert-warning hidden no-print">
+      দুঃখিত! প্রদত্ত তথ্য অনুযায়ী কোনো শিক্ষার্থীর রেজাল্ট পাওয়া যায়নি। দয়া করে সঠিক নাম, রোল বা আইডি দিয়ে চেষ্টা করুন।
+    </div>
+
+    <!-- Multiple Results Picker -->
+    <div id="multiResults" class="card hidden no-print">
+      <h3 class="multi-title">একাধিক ফলাফল পাওয়া গেছে, আপনারটি নির্বাচন করুন:</h3>
+      <div id="multiList" class="multi-list"></div>
+    </div>
+
+    <!-- Dynamic Marksheet -->
+    <div id="marksheetCard" class="marksheet-card hidden">
+      <div class="marksheet-header">
+        <h2>একাডেমিক মার্কশীট / ফলাফল বিবরণী</h2>
+        <p>অনলাইন ভেরিফাইড ফলাফল</p>
+      </div>
+
+      <div id="marksheetGrid" class="info-grid"></div>
+
+      <div class="table-wrapper">
+        <table class="marks-table">
+          <thead>
+            <tr>
+              <th class="text-left">বিষয় / বিবরণ</th>
+              <th class="text-center">প্রাপ্ত নম্বর / তথ্য</th>
+            </tr>
+          </thead>
+          <tbody id="marksheetTableBody"></tbody>
+        </table>
+      </div>
+
+      <div class="marksheet-footer">
+        <span>প্রকাশের তথ্য: <span id="printUpdatedAt"></span></span>
+        <span class="signature">কর্তৃপক্ষের স্বাক্ষর</span>
+      </div>
+
+      <div class="print-action no-print">
+        <button onclick="window.print()" class="btn btn-dark">🖨 মার্কশীট প্রিন্ট / PDF সেভ করুন</button>
+      </div>
+    </div>
+
+  </main>
+
+  <script src="data.js"></script>
+  <script>
+    const resultData = window.RESULT_DATA || { headers: [], rows: [] };
+    const headers = resultData.headers || [];
+    const rows = resultData.rows || [];
+
+    document.getElementById('dataInfo').textContent = 
+      `মোট ${rows.length} জন শিক্ষার্থীর ডাটা লোড হয়েছে | সর্বশেষ আপডেট: ${resultData.updatedAt || 'অজানা'}`;
+
+    const infoKeys = ['name', 'নাম', 'roll', 'রোল', 'id', 'আইডি', 'class', 'শ্রেণি', 'section', 'বিভাগ', 'group'];
+
+    document.getElementById('searchForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const q = document.getElementById('searchQuery').value.trim().toLowerCase();
+      if (!q) return;
+
+      document.getElementById('notFound').classList.add('hidden');
+      document.getElementById('multiResults').classList.add('hidden');
+      document.getElementById('marksheetCard').classList.add('hidden');
+
+      const matches = rows.filter(row => {
+        return Object.values(row).some(val => String(val ?? '').toLowerCase().includes(q));
+      });
+
+      if (matches.length === 0) {
+        document.getElementById('notFound').classList.remove('hidden');
+      } else if (matches.length === 1) {
+        showMarksheet(matches[0]);
+      } else {
+        const multiList = document.getElementById('multiList');
+        multiList.innerHTML = matches.map((m) => {
+          const label = headers.slice(0, 3).map(h => `${h}: ${m[h]}`).join(' | ');
+          return `<button onclick='showMarksheetByIndex(${rows.indexOf(m)})' class="multi-item-btn">${label}</button>`;
+        }).join('');
+        document.getElementById('multiResults').classList.remove('hidden');
+      }
+    });
+
+    function showMarksheetByIndex(idx) {
+      document.getElementById('multiResults').classList.add('hidden');
+      showMarksheet(rows[idx]);
+    }
+
+    function showMarksheet(student) {
+      const grid = document.getElementById('marksheetGrid');
+      const tbody = document.getElementById('marksheetTableBody');
+      
+      let infoHTML = '';
+      let tableHTML = '';
+
+      headers.forEach(h => {
+        const val = student[h] ?? '';
+        if (infoKeys.includes(h.toLowerCase().trim())) {
+          infoHTML += `<div class="info-row">
+            <span class="info-label">${h}:</span>
+            <span class="info-value">${val}</span>
+          </div>`;
+        } else {
+          tableHTML += `<tr>
+            <td class="font-medium">${h}</td>
+            <td class="text-center font-semibold">${val}</td>
+          </tr>`;
+        }
+      });
+
+      grid.innerHTML = infoHTML;
+      tbody.innerHTML = tableHTML;
+      document.getElementById('printUpdatedAt').textContent = resultData.updatedAt || '';
+      document.getElementById('marksheetCard').classList.remove('hidden');
+      document.getElementById('marksheetCard').scrollIntoView({ behavior: 'smooth' });
+    }
+  </script>
+</body>
+</html>
